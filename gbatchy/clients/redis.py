@@ -60,6 +60,7 @@ class BatchRedisClient(object):
         return self._pipeline_call_impl(args_list, silent_failure=True)
 
     def _pipeline_call_impl(self, args_list, **kwargs):
+        silent_failure = kwargs.pop('silent_failure', False)
         with self.redis.pipeline(**kwargs) as pipeline:
             slices = []
             start = 0
@@ -71,8 +72,8 @@ class BatchRedisClient(object):
                 slices.append(slice(start, end))
                 start = end
 
-            rv = pipeline.execute()
-            return map(rv.__getitem__, slices)
+            rv = pipeline.execute(raise_on_error=not silent_failure)
+            return list(map(rv.__getitem__, slices))
 
 
 class BatchRedisPipeline(object):

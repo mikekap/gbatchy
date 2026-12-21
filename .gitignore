@@ -17,3 +17,6 @@ MANIFEST
 /.bootstrap
 /.tox
 /.coverage
+
+/.venv/
+/.pytest_cache/

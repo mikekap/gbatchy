@@ -39,7 +39,7 @@ class MemcachedClientTests(TestCase):
             a, b = spawn(get_thing, b'a'), spawn(get_thing, b'b')
             return a.get() + b.get()
 
-        self.assertEquals(3, test())
+        self.assertEqual(3, test())
 
     def test_multi_delete(self):
         def set_thing(a, b):
@@ -59,21 +59,21 @@ class MemcachedClientTests(TestCase):
             a, b = spawn(get_thing, b'a'), spawn(get_thing, b'b')
             return (a.get(), b.get())
 
-        self.assertEquals((None, None), test())
+        self.assertEqual((None, None), test())
 
     def test_other_methods(self):
-        self.assertEquals(1, self.client.add(self.key_prefix + b'hello', 0))
-        self.assertEquals(0, self.client.add(self.key_prefix + b'hello', 0))
-        self.assertEquals([self.key_prefix + b'hello'],
+        self.assertEqual(1, self.client.add(self.key_prefix + b'hello', 0))
+        self.assertEqual(0, self.client.add(self.key_prefix + b'hello', 0))
+        self.assertEqual([self.key_prefix + b'hello'],
                           self.client.add_multi({self.key_prefix + b'hello': 0}))
-        self.assertEquals(1, self.client.incr(self.key_prefix + b'hello', 1))
-        self.assertEquals(0, self.client.decr(self.key_prefix + b'hello', 1))
+        self.assertEqual(1, self.client.incr(self.key_prefix + b'hello', 1))
+        self.assertEqual(0, self.client.decr(self.key_prefix + b'hello', 1))
 
         self.client.incr_multi([self.key_prefix + b'hello'], delta=5)
-        self.assertEquals(5, self.client.get(self.key_prefix + b'hello'))
+        self.assertEqual(5, self.client.get(self.key_prefix + b'hello'))
 
         self.client.append(self.key_prefix + b'hello', b'0')
-        self.assertEquals(50, self.client.get(self.key_prefix + b'hello'))
+        self.assertEqual(50, self.client.get(self.key_prefix + b'hello'))
 
         self.client.prepend(self.key_prefix + b'hello', b'1')
-        self.assertEquals(150, self.client.get(self.key_prefix + b'hello'))
+        self.assertEqual(150, self.client.get(self.key_prefix + b'hello'))

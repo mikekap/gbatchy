@@ -2,8 +2,6 @@ gbatchy
 =======
 
 [![PyPI version](https://badge.fury.io/py/gbatchy.svg)](http://badge.fury.io/py/gbatchy)
-[![Build Status](https://travis-ci.org/mikekap/gbatchy.svg?branch=master)](https://travis-ci.org/mikekap/gbatchy)
-[![Coverage Status](https://coveralls.io/repos/mikekap/gbatchy/badge.png?branch=master)](https://coveralls.io/r/mikekap/gbatchy?branch=master)
 
 A small library inspired by batchy, but using gevent greenlets instead of yield to transfer control.
 
@@ -14,22 +12,22 @@ from gbatchy import spawn, pget, batched, batch_context
 
 @batched()
 def batch_fn(arg_list):
-    print 'In batch function with args:'
+    print('In batch function with args:')
     results = []
     for args, kwargs in arg_list:
-        print '\t', args[0]
+        print('\t', args[0])
         results.append(args[0] + 1)
-    print 'Batch function done'
+    print('Batch function done')
     return results
 
 @batch_context
 def fetcher():
-    results = pget(batch_fn(i, as_future=True) for i in xrange(3))
-    print results
+    results = pget(batch_fn(i, as_future=True) for i in range(3))
+    print(results)
 
 @batch_context
 def test():
-    pget(spawn(fetcher) for i in xrange(2))
+    pget(spawn(fetcher) for i in range(2))
     
 test()
 ```
@@ -64,3 +62,18 @@ Mini docs:
  - `immediate_exception(exc)`: same as `immediate`, but raises `exc`.
  - `with may_block()`: a low-level primitive when you need to use a gevent-native blocking call between calls to @batched functions (e.g. gevent.queue).
  - `transform(pending, fn)`: a somewhat low-level, but performant way to take an `AsyncResult`-like object and run `immediate(fn(pending.get()))`. Note that fn must be pure - it cannot interact with greenlets. Any extra kwargs will be passed to `fn`.
+
+
+## Installation
+
+Install with `pip install gbatchy`. Python 3.10+ and gevent 24.2+ are required.
+
+Batching is cooperative: use `gbatchy.spawn` or `pmap` to run related work in the same batch context. A plain sequential loop waits for each result before submitting the next one. Use gevent-compatible network/database drivers and configure gevent monkey patching at the application entry point, before importing networking libraries, when your deployment requires it.
+
+## Django integration ideas
+
+Django's `QuerySet.in_bulk()` can implement a request-scoped loader for primary keys. A small explicit loader is a good starting point: gather IDs in a `@batched` function, fetch them with `in_bulk`, and return a value or `Raise(Model.DoesNotExist(...))` for each input in its original order. Share the loader only among greenlets in the same request and database/transaction; don't cache model instances across requests. This can be used from resolvers or services that already fan out with `gbatchy.spawn`.
+
+Automatically intercepting every ORM lookup would be more invasive: filters, ordering, projections, `select_for_update`, database aliases, transaction boundaries, and model signals all affect semantics. Django's ORM connections and request-local state also need careful handling across greenlets, and the database driver must cooperate with gevent. An integration should first provide an opt-in loader, prove query counts and transaction isolation in integration tests, and only then consider transparent field or manager wrappers. Django async views use asyncio and are not automatically compatible with this gevent scheduler.
+
+Other useful next steps include benchmarks against ordinary `in_bulk` and Redis pipelines, metrics for batch size and flushes, and tests against supported Python/gevent versions and real backing services.

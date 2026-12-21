@@ -5,7 +5,7 @@ from ..batch import class_batched
 from ..utils import transform
 
 def _get_first_future_value(d):
-    return next(d.get().itervalues(), None)
+    return next(iter(d.get().values()), None)
 
 class BatchMemcachedClient(object):
     __slots__ = ('client',)
@@ -18,7 +18,7 @@ class BatchMemcachedClient(object):
             return transform(self.get_multi([key], as_future=True),
                              _get_first_future_value)
         else:
-            return next(self.get_multi([key]).itervalues(), None)
+            return next(iter(self.get_multi([key]).values()), None)
 
     @class_batched(accepts_kwargs=False)
     def get_multi(self, keys_lists):
@@ -67,7 +67,7 @@ class BatchMemcachedClient(object):
         for ar, kw in args:
             fill_by_time(*ar, **kw)
 
-        results_iter = ((fn(d, time=time), d.keys()) for time, d in by_time.iteritems())
+        results_iter = ((fn(d, time=time), d.keys()) for time, d in by_time.items())
         results_iter = (x[0] if x[0] is not None else x[1] for x in results_iter)
         failed_keys = frozenset(chain.from_iterable(results_iter))
 
@@ -100,7 +100,7 @@ class BatchMemcachedClient(object):
         for ar, kw in args_list:
             fill_by_time(*ar, **kw)
 
-        for time, d in by_time.iteritems():
+        for time, d in by_time.items():
             self.client.delete_multi(d, **({'time': time} if time is not None else {}))
 
     def flush_all(self):

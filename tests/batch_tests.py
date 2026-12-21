@@ -30,14 +30,14 @@ class BatchTests(TestCase):
             g2 = spawn(fn, 2)
             g1.get()
             g2.get()
-            self.assertEquals(1, N_CALLS[0])
+            self.assertEqual(1, N_CALLS[0])
 
             g1, g2 = fn(1, as_future=True), fn(2, as_future=True)
             g1.wait()
             g2.wait()
             g1.get()
             g2.get()
-            self.assertEquals(2, N_CALLS[0])
+            self.assertEqual(2, N_CALLS[0])
 
         test()
 
@@ -53,7 +53,7 @@ class BatchTests(TestCase):
             g2 = spawn(fn, 2)
             g1.get()
             g2.get()
-            self.assertEquals(2, N_CALLS[0])
+            self.assertEqual(2, N_CALLS[0])
 
         test()
 
@@ -86,11 +86,11 @@ class BatchTests(TestCase):
         @batch_context
         def test():
             a, b = spawn(fn, 1), spawn(fn, 2)
-            self.assertEquals(2, b.get())
+            self.assertEqual(2, b.get())
             self.assertRaises(ValueError, a.get)
 
             a, b = fn(1, as_future=True), fn(2, as_future=True)
-            self.assertEquals(2, b.get())
+            self.assertEqual(2, b.get())
             self.assertRaises(ValueError, a.get)
 
         test()
@@ -123,8 +123,8 @@ class BatchTests(TestCase):
             g2.get()
             return N_CALLS[0]
 
-        self.assertEquals(2, spawn(test, get_thing_1).get())
-        self.assertEquals(2, spawn(test, get_thing_1_sleep).get())
+        self.assertEqual(2, spawn(test, get_thing_1).get())
+        self.assertEqual(2, spawn(test, get_thing_1_sleep).get())
 
     def test_with_gevent(self):
         CALLS = []
@@ -147,7 +147,7 @@ class BatchTests(TestCase):
         # We get 3 "batches" of calls: 2 batches of [(2,)] which are the two
         # independent gevent.spawns and 1 large batch of 1s and 3s from the
         # future.
-        self.assertEquals([[(2,)], [(2,)], [(1,), (1,), (3,), (3,)]],
+        self.assertEqual([[(2,)], [(2,)], [(1,), (1,), (3,), (3,)]],
                           CALLS)
 
     def test_batch_return_value(self):
@@ -160,7 +160,7 @@ class BatchTests(TestCase):
             a, b = spawn(fn, 1), spawn(fn, 2)
             return a.get(), b.get()
 
-        self.assertEquals((1, 2), test())
+        self.assertEqual((1, 2), test())
 
     def test_concurrent_batching(self):
         lock = BoundedSemaphore(1)
@@ -181,7 +181,7 @@ class BatchTests(TestCase):
         @batch_context
         def test():
             a, b = spawn(fn), spawn(fn2)
-            self.assertEquals(0, N_CALLS[0])
+            self.assertEqual(0, N_CALLS[0])
             a.get(), b.get()
 
         test()  # shouldn't hang.
@@ -198,15 +198,15 @@ class BatchTests(TestCase):
 
         @batch_context
         def test():
-            self.assertEquals([2,3,4], pmap(add_n, [1,2,3]))
-            self.assertEquals([3,4,5], pmap(add_n, [1,2,3], n=2))
-            self.assertEquals([2], pfilter(only_even, [1,2,3]))
+            self.assertEqual([2,3,4], pmap(add_n, [1,2,3]))
+            self.assertEqual([3,4,5], pmap(add_n, [1,2,3], n=2))
+            self.assertEqual([2], pfilter(only_even, [1,2,3]))
 
-            self.assertEquals([2,3,4], sorted(pmap_unordered(add_n, [1,2,3])))
-            self.assertEquals([3,4,5], sorted(pmap_unordered(add_n, [1,2,3], n=2)))
-            self.assertEquals([2], list(pfilter_unordered(only_even, [1,2,3])))
+            self.assertEqual([2,3,4], sorted(pmap_unordered(add_n, [1,2,3])))
+            self.assertEqual([3,4,5], sorted(pmap_unordered(add_n, [1,2,3], n=2)))
+            self.assertEqual([2], list(pfilter_unordered(only_even, [1,2,3])))
 
-            self.assertEquals(2, spawn_proxy(add_n, 1))
+            self.assertEqual(2, spawn_proxy(add_n, 1))
 
         test()
 
@@ -224,14 +224,14 @@ class BatchTests(TestCase):
             p.wait_available()
             self.assertFalse(p.full())
             self.assertTrue(g.ready())
-            self.assertEquals(2, g.get())
+            self.assertEqual(2, g.get())
 
             g = p.spawn(add_n, 1)
             self.assertTrue(p.full())
             g2 = p.spawn(add_n, 2)
             self.assertTrue(g.ready())
-            self.assertEquals(2, g.get())
-            self.assertEquals(3, g2.get())
+            self.assertEqual(2, g.get())
+            self.assertEqual(3, g2.get())
 
         test()
 
@@ -246,11 +246,11 @@ class BatchTests(TestCase):
             p = Pool(1)
             # batch fn called 3 times since the pool only allows one
             # call at a time.
-            self.assertEquals([(2, 1),
+            self.assertEqual([(2, 1),
                                (3, 1),
                                (4, 1)], p.pmap(add_n, [1,2,3]))
 
-            self.assertEquals([(2, 1),
+            self.assertEqual([(2, 1),
                                (3, 1),
                                (4, 1)], sorted(p.pmap_unordered(add_n, [1,2,3])))
 
@@ -277,7 +277,7 @@ class BatchTests(TestCase):
             results = []
             # We need to call next() once so the generator runs.
             results.append(next(result_it))
-            for _ in xrange(200):
+            for _ in range(200):
                 # Wait for the pool to clear - even though we're not touching
                 # the result generator, imap should still continue queueing
                 # so long as the pool is empty.
@@ -285,10 +285,10 @@ class BatchTests(TestCase):
                 p.wait_available()
                 if NUM_BATCH_CALLS[0] == 3:
                     break
-            self.assertEquals(3, NUM_BATCH_CALLS[0])
-            self.assertRaises(StopIteration, it.next)
+            self.assertEqual(3, NUM_BATCH_CALLS[0])
+            self.assertRaises(StopIteration, it.__next__)
             results.extend(result_it)
-            self.assertEquals([3, 4, 5], sorted(results))
+            self.assertEqual([3, 4, 5], sorted(results))
 
         test('imap')
         test('imap_unordered')
@@ -317,7 +317,7 @@ class BatchTests(TestCase):
             results = []
             # We need to call next() once so the generator runs.
             results.append(next(result_it))
-            for _ in xrange(200):
+            for _ in range(200):
                 # Wait for the pool to clear - even though we're not touching
                 # the result generator, imap should still continue queueing
                 # so long as the pool is empty.
@@ -325,11 +325,11 @@ class BatchTests(TestCase):
                 p.wait_available()
                 if NUM_BATCH_CALLS[0] == 3:
                     break
-            self.assertEquals(3, NUM_BATCH_CALLS[0])
+            self.assertEqual(3, NUM_BATCH_CALLS[0])
             results.append(next(result_it))
             results.append(next(result_it))
-            self.assertRaises(ValueError, result_it.next)
-            self.assertEquals([3, 4, 5], sorted(results))
+            self.assertRaises(ValueError, result_it.__next__)
+            self.assertEqual([3, 4, 5], sorted(results))
 
         test('imap')
         test('imap_unordered')
@@ -370,7 +370,7 @@ class BatchTests(TestCase):
 
         tfuture = spawn(fn)
         self._do_test_future(tfuture, finish_it)
-        self.assertEquals(1, tfuture.get())
+        self.assertEqual(1, tfuture.get())
 
     def test_transform(self):
         def multiply_by(value_f, m=3):
@@ -382,7 +382,7 @@ class BatchTests(TestCase):
 
         tfuture = transform(future, multiply_by, m=4)
         self._do_test_future(tfuture, finish_it)
-        self.assertEquals(8, tfuture.get())
+        self.assertEqual(8, tfuture.get())
 
     def test_chain(self):
         def multiply_by(value_f, m=3):
@@ -397,7 +397,7 @@ class BatchTests(TestCase):
 
         tfuture = chain(future, multiply_by, m=4)
         self._do_test_future(tfuture, finish_it)
-        self.assertEquals(8, tfuture.get())
+        self.assertEqual(8, tfuture.get())
 
     def test_transform_raise(self):
         future = BatchAsyncResult()
@@ -413,4 +413,4 @@ class BatchTests(TestCase):
     def test_immediate(self):
         imm = immediate([1,2,3])
         self._do_test_future(imm)
-        self.assertEquals([1,2,3], imm.get())
+        self.assertEqual([1,2,3], imm.get())

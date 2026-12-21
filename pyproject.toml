@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gbatchy"
+version = "0.5.0.dev0"
+description = "Cooperative batching for gevent applications"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["gevent>=24.2", "ProxyTypes>=0.10"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+redis = ["redis>=5"]
+
+[tool.setuptools.packages.find]
+include = ["gbatchy*"]
+
+[tool.pytest.ini_options]
+python_files = ["test_*.py", "*_tests.py"]

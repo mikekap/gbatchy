@@ -14,7 +14,10 @@ def iwait(*args, **kwargs):
     waiter = _gevent_iwait(*args, **kwargs)
     while True:
         with may_block():
-            v = next(waiter)
+            try:
+                v = next(waiter)
+            except StopIteration:
+                return
         yield v
 
 @batch_context
@@ -212,7 +215,7 @@ class _TransformedResult(object):
 
 
 class _ChainedResult(object):
-    __slots__ = ('current_future', 'value', 'transformer', 'kwargs', '_exc_info', '_links')
+    __slots__ = ('current_future', 'transformer', 'kwargs', '_exc_info', '_links')
 
     def __init__(self, pending, transformer=None, kwargs={}):
         self.current_future = pending
@@ -241,7 +244,7 @@ class _ChainedResult(object):
             self.transformer = None
             if self.current_future.ready():
                 for l in self._links:
-                    l()
+                    l(self.current_future)
             else:
                 for l in self._links:
                     self.current_future.rawlink(l)

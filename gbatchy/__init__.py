@@ -1,6 +1,9 @@
-from ._version import get_versions
-__version__ = get_versions()['version']
-del get_versions
+from importlib.metadata import PackageNotFoundError, version
+
+try:
+    __version__ = version('gbatchy')
+except PackageNotFoundError:
+    __version__ = '0.5.0.dev0'
 
 from .context import batch_context, BatchGreenlet, spawn, add_auto_wrapper, set_default_scheduler
 from .batch import batched, class_batched

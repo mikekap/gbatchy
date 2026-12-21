@@ -8,7 +8,7 @@ from gbatchy.clients.redis import BatchRedisClient
 try:
     import redis
 
-    redis_client = redis.StrictRedis(socket_timeout=1)
+    redis_client = redis.StrictRedis(socket_timeout=1, decode_responses=True)
     redis_client.get('hello')
 except ImportError:
     print('Please install redis to run the redis client tests.')
@@ -39,15 +39,15 @@ class RedisClientTests(TestCase):
             a, b = spawn(get_thing, 'a', 1), spawn(get_thing, 'b', 2)
             return a.get() + b.get()
 
-        self.assertEquals(3, test())
+        self.assertEqual(3, test())
 
     def test_scan(self):
         @batch_context
         def do_thing(t, v):
             k = self.key_prefix + 'hi' + t + '2'
             self.client.sadd(k, v)
-            self.assertEquals([k], self.client.scan(match=self.key_prefix + 'hi' + t + '*', count=1000)[1])
-            self.assertEquals([v], self.client.sscan(k)[1])
+            self.assertEqual([k], self.client.scan(match=self.key_prefix + 'hi' + t + '*', count=1000)[1])
+            self.assertEqual([v], self.client.sscan(k)[1])
 
         @batch_context
         def test():
@@ -67,9 +67,9 @@ class RedisClientTests(TestCase):
 
                 self.assertIsNone(self.client.get(self.key_prefix + 'yes'))
                 s1, s2, g = p.execute()
-                self.assertEquals('2', self.client.get(self.key_prefix + 'yes'))
-                self.assertEquals(1, s1)
-                self.assertEquals(1, s2)
-                self.assertEquals('2', g)
+                self.assertEqual('2', self.client.get(self.key_prefix + 'yes'))
+                self.assertEqual(1, s1)
+                self.assertEqual(1, s2)
+                self.assertEqual('2', g)
 
         test()

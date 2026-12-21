@@ -35,7 +35,7 @@ class AllAtOnceScheduler(Scheduler):
     def __init__(self):
         self.pending_batches = {}  # {id: (function, [(args, kwargs), ...], [result, result, ...])}
 
-    def run_pending_batch(self, id_, function, args_tuple, max_size=sys.maxint):
+    def run_pending_batch(self, id_, function, args_tuple, max_size=sys.maxsize):
         if id_ not in self.pending_batches:
             arg_list = [args_tuple]
             # Make sure to init early so any contexts from the call propagate.
@@ -57,7 +57,7 @@ class AllAtOnceScheduler(Scheduler):
             if isinstance(r, Raise):
                 if len(r.exc_info) == 3:
                     exc, v, tb = r.exc_info
-                    raise exc, v, tb
+                    raise v.with_traceback(tb)
                 else:
                     raise r.exc_info[0]
             else:
@@ -72,7 +72,7 @@ class AllAtOnceScheduler(Scheduler):
         assert self.pending_batches
 
         self.pending_batches, pending_batches = {}, self.pending_batches
-        for _, greenlet in pending_batches.itervalues():
+        for _, greenlet in pending_batches.values():
             greenlet.start()
 
 

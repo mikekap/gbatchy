@@ -137,109 +137,47 @@ def raise_exc_info_from_container(obj):
     _EXC_INFO_LIST.pop(obj, None)
     cls, val, tb = obj._exc_info
     obj._exc_info = (cls, val, None)
-    raise cls, val, tb
+    raise val.with_traceback(tb)
 
 
 class BatchGreenlet(_GeventGreenlet):
     def __init__(self, *args, **kwargs):
-        super(BatchGreenlet, self).__init__(*args, **kwargs)
-
-        self._links = []  # override the greenlet-native _links to use a list, which is faster for small numbers of links.
-
+        super().__init__(*args, **kwargs)
         self.context = get_context() or CONTEXT_FACTORY()
         self.context.greenlet_created(self)
+        self.is_blocked = True
         self.rawlink(self.context.greenlet_finished)
-
-        self.is_blocked = True
-        self._exc_info = ()
-
+        run = self._run
         for wrapper in AUTO_WRAPPERS:
-            self._run = wrapper(self._run)
+            run = wrapper(run)
 
-    def _notify_links(self):
-        links = self._links
-        for link in links:
-            try:
-                link(self)
-            except:
-                self.hub.handle_error((link, self), *sys.exc_info())
-        del links[:]
+        def run_in_context(*args, **kwargs):
+            self._unblock()
+            return run(*args, **kwargs)
+        self._run = run_in_context
 
-    def awaiting_batch(self):
-        assert not self.is_blocked
-        self.is_blocked = True
-        self.context.greenlet_blocked(self)
-
-    def switch(self, *args, **kwargs):
-        if self.is_blocked:  # There are other reasons we may be switched into, e.g. gevent.sleep().
-                             # We want to ignore those (which is why we use awaiting_batch instead of switch_out, unless may_block is used).
+    def _unblock(self):
+        if self.is_blocked:
             self.is_blocked = False
             self.context.greenlet_unblocked(self)
-        return super(BatchGreenlet, self).switch(*args, **kwargs)
 
-    def _report_error(self, exc_info):
-        """Overridden to add the traceback."""
-        super(BatchGreenlet, self)._report_error(exc_info)
-        self._exc_info = exc_info
-        add_exc_info_container(self)
+    def awaiting_batch(self):
+        if not self.is_blocked:
+            self.is_blocked = True
+            self.context.greenlet_blocked(self)
 
-    def _get(self):
-        if self._exc_info[0] is not None:
-            raise_exc_info_from_container(self)
-        else:
-            return self.value
-
-    @property
-    def exception(self):
-        return self._exc_info[1] if self._exc_info else None
-
-    def get(self, block=True):
-        if block:
-            if not self.ready():
-                switch = getcurrent().switch
-                self.rawlink(switch)
-                try:
-                    getattr(getcurrent(), 'awaiting_batch', lambda: None)()
-                    result = self.parent.switch()
-                    assert result is self, 'Invalid switch into Greenlet.join(): %r' % (result, )
-                except:
-                    self.unlink(switch)
-                    raise
-            return self._get()
-        elif self.ready():
-            return self._get()
-        else:
-            raise Timeout()
+    def get(self, block=True, timeout=None):
+        with may_block():
+            return super().get(block=block, timeout=timeout)
 
     def get_nowait(self):
         return self.get(block=False)
 
     def join(self, timeout=None):
-        """Wait until the greenlet finishes or *timeout* expires.
-        Return ``None`` regardless.
-        """
-        if self.ready():
-            return
+        with may_block():
+            return super().join(timeout=timeout)
 
-        switch = getcurrent().switch
-        self.rawlink(switch)
-        try:
-            t = Timeout.start_new(timeout)
-            try:
-                getattr(getcurrent(), 'awaiting_batch', lambda: None)()
-                result = self.parent.switch()
-                assert result is self, 'Invalid switch into Greenlet.join(): %r' % (result, )
-            finally:
-                t.cancel()
-        except Timeout as ex:
-            self.unlink(switch)
-            if ex is not t:
-                raise
-        except:
-            self.unlink(switch)
-            raise
-
-    wait = join  # Compat with AsyncResult.
+    wait = join
 
 
 @contextmanager
@@ -305,6 +243,7 @@ def may_block():
         yield
     finally:
         current.switch_out = original_switch_out
+        current._unblock()
 
 
 class BatchAsyncResult(object):
@@ -326,6 +265,7 @@ class BatchAsyncResult(object):
             except:
                 get_hub().handle_error((link, self), *sys.exc_info())
         del self._links[:]
+        self._notifier = None
 
     def set(self, value):
         self.value = value
@@ -369,7 +309,10 @@ class BatchAsyncResult(object):
                 self._links.append(switch)
                 try:
                     getattr(getcurrent(), 'awaiting_batch', lambda: None)()
-                    result = get_hub().switch()
+                    try:
+                        result = get_hub().switch()
+                    finally:
+                        getattr(getcurrent(), '_unblock', lambda: None)()
                     assert result is self, 'Invalid switch into AsyncResult.wait(): %r' % (result, )
                 except:
                     self.unlink(switch)
@@ -394,7 +337,10 @@ class BatchAsyncResult(object):
                 timer = Timeout.start_new(timeout) if timeout is not None else None
                 try:
                     getattr(getcurrent(), 'awaiting_batch', lambda: None)()
-                    result = get_hub().switch()
+                    try:
+                        result = get_hub().switch()
+                    finally:
+                        getattr(getcurrent(), '_unblock', lambda: None)()
                     assert result is self, 'Invalid switch into AsyncResult.wait(): %r' % (result, )
                 finally:
                     if timer is not None:
